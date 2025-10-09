@@ -71,7 +71,9 @@ class Blockchain:
 app = Flask(__name__)
 blockchain = Blockchain()
 
-# Single-page HTML template
+# --------------------------
+# HTML Template
+# --------------------------
 HTML_PAGE = """
 <!DOCTYPE html>
 <html lang="en">
@@ -116,7 +118,6 @@ input { padding: 5px; margin: 5px;}
 <div id="blockchainDiv"></div>
 
 <script>
-// Add vote via POST
 document.getElementById("voteForm").addEventListener("submit", function(e) {
     e.preventDefault();
     const voter_id = document.getElementById("voter_id").value;
@@ -137,7 +138,6 @@ document.getElementById("voteForm").addEventListener("submit", function(e) {
     });
 });
 
-// Mine block via GET
 function mineBlock() {
     fetch("/mine")
     .then(response => response.json())
@@ -148,7 +148,6 @@ function mineBlock() {
     });
 }
 
-// Clear pending votes
 function clearPending() {
     fetch("/transactions/clear", {method:"POST"})
     .then(()=> {
@@ -157,7 +156,6 @@ function clearPending() {
     });
 }
 
-// Load blockchain and display
 function loadBlockchain() {
     fetch("/chain")
     .then(response => response.json())
@@ -189,7 +187,6 @@ function loadBlockchain() {
     });
 }
 
-// Load stats
 function loadStats(){
     fetch("/stats")
     .then(response => response.json())
@@ -199,7 +196,6 @@ function loadStats(){
     });
 }
 
-// Load blockchain on page load
 window.onload = function(){
     loadBlockchain();
     loadStats();
@@ -229,7 +225,6 @@ def new_transaction():
 def mine_block():
     last_proof = blockchain.last_block.proof
     proof = blockchain.proof_of_work(last_proof)
-    # Miner reward
     blockchain.add_transaction(voter_id="0", candidate="Miner", location="Reward")
     block = blockchain.create_block(proof, blockchain.last_block.compute_hash())
     return jsonify({'message': f'Block {block.index} has been mined!'}), 200
@@ -256,4 +251,4 @@ def stats():
 # Run Flask
 # --------------------------
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=5000)
