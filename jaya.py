@@ -3,6 +3,7 @@ import json
 from time import time
 from flask import Flask, jsonify, request, render_template_string
 from datetime import datetime
+import os  # For dynamic port
 
 # --------------------------
 # Blockchain Classes
@@ -74,135 +75,49 @@ blockchain = Blockchain()
 # --------------------------
 # HTML Template
 # --------------------------
-HTML_PAGE = """
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>VoteChain – Blockchain Voting System</title>
-<style>
-body { font-family: Arial, sans-serif; margin: 20px; background:#f8f9fa; }
-h1 { color: #2c3e50; text-align:center; }
-table { border-collapse: collapse; width: 100%; margin-top: 10px;}
-th, td { border: 1px solid #ddd; padding: 8px; text-align: left;}
-th { background-color: #e9ecef; }
-button { padding: 10px 20px; margin-top: 10px; cursor: pointer; background:#007bff;color:white;border:none;border-radius:5px;}
-button:hover { background:#0056b3;}
-form { margin-top: 20px; text-align:center; }
-input { padding: 5px; margin: 5px;}
-.last-block { border: 2px solid #dc3545; padding: 10px; margin-bottom: 10px; border-radius:5px; background:#fff; }
-.stats { margin-top: 20px; font-weight: bold; text-align:center; }
-.card { background:#fff; border-radius:5px; padding:10px; margin-bottom:15px; box-shadow:0 2px 5px rgba(0,0,0,0.1);}
-</style>
-</head>
-<body>
+HTML_PAGE = """<html lang="en"><head><meta charset="UTF-8"><title>VoteChain</title>
+<style>body{font-family:Arial,sans-serif;margin:20px;background:#f8f9fa;}h1{text-align:center;}
+table{border-collapse:collapse;width:100%;margin-top:10px;}th,td{border:1px solid #ddd;padding:8px;text-align:left;}
+th{background-color:#e9ecef;}button{padding:10px 20px;margin-top:10px;cursor:pointer;background:#007bff;color:white;border:none;border-radius:5px;}
+button:hover{background:#0056b3;}form{text-align:center;margin-top:20px;}input{padding:5px;margin:5px;}
+.last-block{border:2px solid #dc3545;padding:10px;margin-bottom:10px;border-radius:5px;background:#fff;}
+.stats{text-align:center;margin-top:20px;font-weight:bold;}.card{background:#fff;border-radius:5px;padding:10px;margin-bottom:15px;box-shadow:0 2px 5px rgba(0,0,0,0.1);}
+</style></head><body>
 <h1>VoteChain – Blockchain Voting System</h1>
-
 <div class="stats" id="statsDiv"></div>
-
 <h2>Add Vote</h2>
-<form id="voteForm">
-  Voter ID: <input type="text" id="voter_id" required>
-  Candidate: <input type="text" id="candidate" required>
-  Location: <input type="text" id="location" required>
-  <button type="submit">Submit Vote</button>
-</form>
-
+<form id="voteForm">Voter ID: <input type="text" id="voter_id" required>
+Candidate: <input type="text" id="candidate" required>
+Location: <input type="text" id="location" required>
+<button type="submit">Submit Vote</button></form>
 <h2>Mine Block</h2>
 <div style="text-align:center;">
 <button onclick="mineBlock()">⛏ Mine Block</button>
 <button onclick="clearPending()">🗑 Clear Pending Votes</button>
 </div>
-
 <h2>Blockchain</h2>
 <div id="blockchainDiv"></div>
-
 <script>
-document.getElementById("voteForm").addEventListener("submit", function(e) {
-    e.preventDefault();
-    const voter_id = document.getElementById("voter_id").value;
-    const candidate = document.getElementById("candidate").value;
-    const location = document.getElementById("location").value;
-
-    fetch("/transactions/new", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({voter_id, candidate, location})
-    })
-    .then(response => response.json())
-    .then(data => {
-        alert(data.message);
-        document.getElementById("voteForm").reset();
-        loadBlockchain();
-        loadStats();
-    });
+document.getElementById("voteForm").addEventListener("submit", function(e){e.preventDefault();
+const voter_id=document.getElementById("voter_id").value;
+const candidate=document.getElementById("candidate").value;
+const location=document.getElementById("location").value;
+fetch("/transactions/new",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({voter_id,candidate,location})})
+.then(r=>r.json()).then(data=>{alert(data.message);document.getElementById("voteForm").reset();loadBlockchain();loadStats();});
 });
-
-function mineBlock() {
-    fetch("/mine")
-    .then(response => response.json())
-    .then(data => {
-        alert(data.message);
-        loadBlockchain();
-        loadStats();
-    });
-}
-
-function clearPending() {
-    fetch("/transactions/clear", {method:"POST"})
-    .then(()=> {
-        loadBlockchain();
-        loadStats();
-    });
-}
-
-function loadBlockchain() {
-    fetch("/chain")
-    .then(response => response.json())
-    .then(data => {
-        const chainDiv = document.getElementById("blockchainDiv");
-        chainDiv.innerHTML = "";
-        data.chain.forEach(block => {
-            let blockClass = (block.index === data.chain.length) ? "last-block" : "card";
-            let blockHTML = `<div class="${blockClass}"><table><tr><th colspan='4'>Block ${block.index}</th></tr>`;
-            blockHTML += `<tr><td colspan='4'><strong>Previous Hash:</strong> ${block.previous_hash}</td></tr>`;
-            blockHTML += `<tr><td colspan='4'><strong>Proof:</strong> ${block.proof}</td></tr>`;
-            blockHTML += `<tr><td colspan='4'><strong>Timestamp:</strong> ${new Date(block.timestamp*1000).toLocaleString()}</td></tr>`;
-            blockHTML += "<tr><th>Voter ID</th><th>Candidate</th><th>Location</th><th>Timestamp</th></tr>";
-
-            if(block.transactions.length > 0){
-                block.transactions.forEach(tx => {
-                    if(tx.voter_id==="0"){
-                        blockHTML += `<tr style="color:green;font-weight:bold;"><td>Miner Reward</td><td>${tx.candidate}</td><td>${tx.location}</td><td>${tx.timestamp}</td></tr>`;
-                    } else {
-                        blockHTML += `<tr><td>${tx.voter_id}</td><td>${tx.candidate}</td><td>${tx.location}</td><td>${tx.timestamp}</td></tr>`;
-                    }
-                });
-            } else {
-                blockHTML += "<tr><td colspan='4'>No votes</td></tr>";
-            }
-            blockHTML += "</table></div><br>";
-            chainDiv.innerHTML += blockHTML;
-        });
-    });
-}
-
-function loadStats(){
-    fetch("/stats")
-    .then(response => response.json())
-    .then(data => {
-        document.getElementById("statsDiv").innerHTML = 
-        `Blocks: ${data.total_blocks} | Pending Votes: ${data.pending_transactions} | Total Votes: ${data.total_transactions}`;
-    });
-}
-
-window.onload = function(){
-    loadBlockchain();
-    loadStats();
-};
+function mineBlock(){fetch("/mine").then(r=>r.json()).then(data=>{alert(data.message);loadBlockchain();loadStats();});}
+function clearPending(){fetch("/transactions/clear",{method:"POST"}).then(()=>{loadBlockchain();loadStats();});}
+function loadBlockchain(){fetch("/chain").then(r=>r.json()).then(data=>{const chainDiv=document.getElementById("blockchainDiv");chainDiv.innerHTML="";data.chain.forEach(block=>{let blockClass=(block.index===data.chain.length)?"last-block":"card";let blockHTML=`<div class="${blockClass}"><table><tr><th colspan='4'>Block ${block.index}</th></tr>`;
+blockHTML+=`<tr><td colspan='4'><strong>Previous Hash:</strong> ${block.previous_hash}</td></tr>`;
+blockHTML+=`<tr><td colspan='4'><strong>Proof:</strong> ${block.proof}</td></tr>`;
+blockHTML+=`<tr><td colspan='4'><strong>Timestamp:</strong> ${new Date(block.timestamp*1000).toLocaleString()}</td></tr>`;
+blockHTML+="<tr><th>Voter ID</th><th>Candidate</th><th>Location</th><th>Timestamp</th></tr>";
+if(block.transactions.length>0){block.transactions.forEach(tx=>{if(tx.voter_id==="0"){blockHTML+=`<tr style="color:green;font-weight:bold;"><td>Miner Reward</td><td>${tx.candidate}</td><td>${tx.location}</td><td>${tx.timestamp}</td></tr>`;}else{blockHTML+=`<tr><td>${tx.voter_id}</td><td>${tx.candidate}</td><td>${tx.location}</td><td>${tx.timestamp}</td></tr>`;}});}else{blockHTML+="<tr><td colspan='4'>No votes</td></tr>";}
+blockHTML+="</table></div><br>";chainDiv.innerHTML+=blockHTML;});});}
+function loadStats(){fetch("/stats").then(r=>r.json()).then(data=>{document.getElementById("statsDiv").innerHTML=`Blocks: ${data.total_blocks} | Pending Votes: ${data.pending_transactions} | Total Votes: ${data.total_transactions}`;});}
+window.onload=function(){loadBlockchain();loadStats();};
 </script>
-</body>
-</html>
+</body></html>
 """
 
 # --------------------------
@@ -248,7 +163,8 @@ def stats():
     })
 
 # --------------------------
-# Run Flask
+# Run Flask with dynamic port for Railway
 # --------------------------
 if __name__ == '__main__':
-    app.run(host="0.0.0.0", port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
